@@ -1,0 +1,413 @@
+{
+  "cuts": [
+    null,
+    [
+      "twice",
+      0
+    ],
+    [
+      "never",
+      0
+    ],
+    [
+      "Paris",
+      0
+    ],
+    [
+      "falling",
+      0
+    ],
+    [
+      "idea",
+      0
+    ],
+    [
+      "sell",
+      0
+    ],
+    [
+      "invites",
+      0
+    ],
+    [
+      "says",
+      0
+    ],
+    [
+      "city",
+      0
+    ],
+    [
+      "So",
+      0
+    ],
+    [
+      "Keep",
+      0
+    ],
+    [
+      "One",
+      0
+    ],
+    [
+      "pays",
+      0
+    ],
+    [
+      "asks",
+      0
+    ],
+    [
+      "grabs",
+      0
+    ],
+    [
+      "runs",
+      0
+    ],
+    [
+      "Poisson",
+      2
+    ],
+    [
+      "comes",
+      0
+    ],
+    [
+      "sells",
+      0
+    ],
+    [
+      "buyer",
+      1
+    ],
+    [
+      "escapes",
+      0
+    ],
+    [
+      "tricks",
+      0
+    ],
+    [
+      "rewards",
+      0
+    ],
+    [
+      "Follow",
+      0
+    ]
+  ],
+  "a": {
+    "fortune": [
+      "lot",
+      0
+    ],
+    "faint": [
+      "junk",
+      0
+    ],
+    "wants": [
+      "badly",
+      0
+    ],
+    "police": [
+      "police",
+      1
+    ],
+    "noPolice": [
+      "police",
+      0
+    ],
+    "pays2": [
+      "too",
+      0
+    ],
+    "con": [
+      "trickster",
+      0
+    ],
+    "reads": [
+      "reads",
+      0
+    ]
+  },
+  "t": {
+    "hook1": "HE SOLD THE\nEIFFEL TOWER",
+    "sold": "SOLD!",
+    "twice": "TWICE?!",
+    "never": "NEVER\nOWNED IT!",
+    "paris": "PARIS, 1925",
+    "newsTitle": "PARIS TIMES",
+    "news1": "EIFFEL TOWER",
+    "news2": "FALLING APART!",
+    "falling": "FALLING\nAPART",
+    "fortune": "COSTS A\nLOT!",
+    "idea": "BIG IDEA!",
+    "sell": "SELL IT!",
+    "forsale": "FOR SALE",
+    "invites": "FANCY HOTEL",
+    "official": "FAKE\nBOSS",
+    "secret": "TOP SECRET",
+    "scrap": "SOLD AS\nJUNK?!",
+    "shh": "SHHH!",
+    "poisson": "ANDRE\nPOISSON",
+    "wants": "WANTS IT\nBADLY!",
+    "pays": "$$$",
+    "bribe": "SECRET\nMONEY TOO?!",
+    "grabs": "GRABS THE\nCASH",
+    "vienna": "VIENNA!",
+    "embarrassed": "SO\nEMBARRASSED",
+    "noPolice": "NO POLICE",
+    "back": "HE'S BACK!",
+    "soldAgain": "SOLD AGAIN!",
+    "police": "POLICE!",
+    "america": "AMERICA!",
+    "capone": "AL CAPONE?!",
+    "reward": "REWARDED!",
+    "follow": "FOLLOW",
+    "more": "FOR MORE\nCRAZY STORIES",
+    "vlName": "VICTOR\nLUSTIG",
+    "conArtist": "TRICKSTER!",
+    "notForSale": "NOT FOR SALE",
+    "ownerParis": "OWNER: PARIS",
+    "breaking": "BREAKING\nNEWS!",
+    "badge": "REAL BOSS",
+    "whisperLabel": "(whispering)",
+    "disguise": "TOTALLY\nNOT HIM!",
+    "twoMonths": "2 MONTHS LATER",
+    "honest": "HONEST",
+    "bill": "$$$$$$$"
+  },
+  "sfx": [
+    {
+      "t": "sting",
+      "cut": 0,
+      "dt": 0.0
+    },
+    {
+      "t": "stamp",
+      "cut": 0,
+      "frac": 0.34
+    },
+    {
+      "t": "stamp",
+      "cut": 1,
+      "frac": 0.3
+    },
+    {
+      "t": "boing",
+      "cut": 1,
+      "frac": 0.72
+    },
+    {
+      "t": "gasp",
+      "cut": 2,
+      "frac": 0.55
+    },
+    {
+      "t": "pop",
+      "a": "con",
+      "dt": -0.5
+    },
+    {
+      "t": "snap",
+      "a": "con",
+      "dt": 0.25
+    },
+    {
+      "t": "gasp",
+      "a": "reads",
+      "dt": 0.7
+    },
+    {
+      "t": "clang",
+      "cut": 4,
+      "frac": 0.22
+    },
+    {
+      "t": "clang",
+      "cut": 4,
+      "frac": 0.4
+    },
+    {
+      "t": "cash",
+      "a": "fortune",
+      "dt": 0.2
+    },
+    {
+      "t": "snap",
+      "cut": 5,
+      "frac": 0.32
+    },
+    {
+      "t": "bulb",
+      "cut": 5,
+      "frac": 0.32
+    },
+    {
+      "t": "bulb",
+      "cut": 5,
+      "frac": 0.5
+    },
+    {
+      "t": "clang",
+      "cut": 6,
+      "frac": 0.3
+    },
+    {
+      "t": "clang",
+      "cut": 6,
+      "frac": 0.5
+    },
+    {
+      "t": "pop",
+      "cut": 7,
+      "frac": 0.3
+    },
+    {
+      "t": "pop",
+      "cut": 8,
+      "frac": 0.3
+    },
+    {
+      "t": "gasp",
+      "cut": 9,
+      "frac": 0.3
+    },
+    {
+      "t": "fall",
+      "a": "faint",
+      "dt": 0.3
+    },
+    {
+      "t": "boing",
+      "a": "faint",
+      "dt": 0.6
+    },
+    {
+      "t": "pop",
+      "cut": 11,
+      "frac": 0.3
+    },
+    {
+      "t": "cash",
+      "cut": 13,
+      "frac": 0.2,
+      "dt": 0.45
+    },
+    {
+      "t": "cash",
+      "cut": 14,
+      "frac": 0.5,
+      "dt": 0.1
+    },
+    {
+      "t": "stamp",
+      "cut": 14,
+      "frac": 0.55
+    },
+    {
+      "t": "pop",
+      "cut": 15,
+      "frac": 0.3
+    },
+    {
+      "t": "horn",
+      "cut": 16,
+      "frac": 0.35
+    },
+    {
+      "t": "pop",
+      "cut": 16,
+      "frac": 0.2
+    },
+    {
+      "t": "sad",
+      "cut": 17,
+      "frac": 0.55
+    },
+    {
+      "t": "thud",
+      "cut": 17,
+      "frac": 0.55
+    },
+    {
+      "t": "pop",
+      "cut": 19,
+      "frac": 0.28
+    },
+    {
+      "t": "stamp",
+      "cut": 19,
+      "frac": 0.6
+    },
+    {
+      "t": "cash",
+      "cut": 19,
+      "frac": 0.62
+    },
+    {
+      "t": "siren",
+      "cut": 20,
+      "frac": 0.2
+    },
+    {
+      "t": "pop",
+      "cut": 21,
+      "frac": 0.2
+    },
+    {
+      "t": "horn",
+      "cut": 21,
+      "frac": 0.5
+    },
+    {
+      "t": "cash",
+      "cut": 22,
+      "frac": 0.2,
+      "dt": 0.45
+    },
+    {
+      "t": "cash",
+      "cut": 23,
+      "frac": 0.12,
+      "dt": 0.45
+    },
+    {
+      "t": "sting",
+      "cut": 22,
+      "dt": 0.1
+    },
+    {
+      "t": "stamp",
+      "cut": 24,
+      "frac": 0.4
+    },
+    {
+      "t": "cash",
+      "cut": 24,
+      "frac": 0.45
+    },
+    {
+      "t": "whoosh",
+      "a": "con",
+      "dt": -0.04
+    },
+    {
+      "t": "pop",
+      "a": "con",
+      "dt": 0.12
+    },
+    {
+      "t": "whoosh",
+      "a": "reads",
+      "dt": -0.04
+    },
+    {
+      "t": "pop",
+      "a": "reads",
+      "dt": 0.12
+    }
+  ]
+}

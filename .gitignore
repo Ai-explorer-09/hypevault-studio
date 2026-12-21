@@ -1,0 +1,9 @@
+node_modules/
+out/
+.env
+tools/.venv/
+tools/__pycache__/
+tools/captions/__pycache__/
+# generated per reel (keep the demo's, ignore the rest)
+public/reels/*/words.json
+.DS_Store
