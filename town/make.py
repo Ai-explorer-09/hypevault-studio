@@ -1,74 +1,125 @@
-"""python town/make.py en|hi : takes the oldest queued story, makes out/<lang>.mp4 + out/<lang>.json"""
-import asyncio, glob, json, math, os, random, shutil, struct, subprocess, sys, wave
-import edge_tts
+"""python town/make.py en|hi [--plan] : oldest queued story -> out/<lang>.mp4 + .json  (--plan: voice+timing only)"""
+import glob, json, math, os, re, shutil, subprocess, sys, urllib.request, wave
 
-def report(kind, e, tb):  # show the error as a public GitHub annotation
+def report(kind, e, tb):
     import traceback
-    msg = "".join(traceback.format_exception(kind, e, tb))[-1500:] + (getattr(e, "stderr", None) or "")[-1500:]
+    msg = "".join(traceback.format_exception(kind, e, tb))[-2500:]
     print("::error::" + msg.replace("%", "%25").replace("\n", "%0A"))
     sys.__excepthook__(kind, e, tb)
 sys.excepthook = report
 
-if not shutil.which("ffmpeg"):
-    subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core", shell=True, check=True)
+def sh(c): subprocess.run(c, shell=True, check=True)
+if not shutil.which("ffmpeg"): sh("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core")
+try:
+    import numpy as np; from kokoro_onnx import Kokoro
+except ImportError:
+    sh(f"{sys.executable} -m pip install -q kokoro-onnx numpy")
+    import numpy as np; from kokoro_onnx import Kokoro
 
+M = os.path.expanduser("~/.cache/kokoro"); os.makedirs(M, exist_ok=True)
+for f in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
+    if not os.path.exists(f"{M}/{f}"):
+        urllib.request.urlretrieve(f"https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/{f}", f"{M}/{f}")
+tts = Kokoro(f"{M}/kokoro-v1.0.onnx", f"{M}/voices-v1.0.bin")
+SR = 44100
 lang = sys.argv[1]
 queue = sorted(glob.glob(f"stories/queue/{lang}-*.json"))
-if not queue:
-    sys.exit(f"No {lang} stories left in stories/queue")
+if not queue: sys.exit(f"No {lang} stories left")
 story = json.load(open(queue[0], encoding="utf-8"))
-VOICE = {"en": "en-US-AndrewMultilingualNeural", "hi": "hi-IN-MadhurNeural"}[lang]
+# blended voices sound warmer than a single preset
+def blend(a, b, x): return tts.get_voice_style(a) * (1 - x) + tts.get_voice_style(b) * x
+VOICE = blend("am_michael", "am_fenrir", .4) if lang == "en" else blend("hm_omega", "hm_psi", .4)
 os.makedirs("out/tmp", exist_ok=True)
 
-def run(*a):
-    r = subprocess.run(a, stderr=subprocess.PIPE, text=True)
-    sys.stderr.write(r.stderr)
-    if r.returncode: raise subprocess.CalledProcessError(r.returncode, a, stderr=r.stderr)
+def say(text, speed):
+    a, sr = tts.create(text, voice=VOICE, speed=speed, lang="en-us" if lang == "en" else "hi")
+    loud = np.where(np.abs(a) > .012)[0]
+    a = a[max(0, loud[0] - 300):loud[-1] + 1200]
+    return np.interp(np.arange(0, len(a), sr / SR), np.arange(len(a)), a)
 
-async def say(text, path):
-    words = []
-    c = edge_tts.Communicate(text, VOICE, rate="+8%", boundary="WordBoundary")
-    with open(path, "wb") as f:
-        async for x in c.stream():
-            if x["type"] == "audio": f.write(x["data"])
-            elif x["type"] == "WordBoundary":
-                words.append((x["offset"] / 1e7, x["duration"] / 1e7, x["text"]))
-    return words
+voice, shots, words, caps, sfx = [], [], [], [], []
+t, cam, scene, prev = 0.0, 0, 0, None
+for i, ln in enumerate(story["lines"]):
+    f = (ln.split("|") + [""] * 9)[:9]
+    place, act, mood, prop, sign, crowd, fx, text, sub = f
+    sub = sub or text
+    if place != prev: scene += 1; prev = place; new = True
+    else: new = False
+    speed = 1.12 if mood == "shock" else .93 if mood in ("sad", "smug") else 1.03
+    # sentence by sentence: natural pauses, and captions stay in sync
+    parts = [p for p in re.split(r"(?<=[.?!।…])\s+", text.strip()) if p]
+    subs = [p for p in re.split(r"(?<=[.?!…])\s+", sub.strip()) if p]
+    if len(subs) != len(parts): parts, subs = [text], [sub]
+    start = t
+    for j, (p, s) in enumerate(zip(parts, subs)):
+        a = say(p, speed + (.04 if p.endswith("!") else 0))
+        dur = len(a) / SR
+        ws = s.split(); weight = [len(w) + 2 + (5 if w[-1] in ",;:" else 0) for w in ws]; at = t
+        ww = []
+        for w, x in zip(ws, weight):
+            d = dur * x / sum(weight)
+            ww.append({"start": at, "end": at + d, "text": w}); at += d
+        words += ww
+        for k in range(0, len(ww), 3):
+            g = ww[k:k + 3]; caps.append({"start": g[0]["start"], "end": g[-1]["end"] + .1, "words": g})
+        gap = .16 if j < len(parts) - 1 else (.55 if "…" in p else .24)
+        voice += [a, np.zeros(int(gap * SR))]; t += (len(a) + int(gap * SR)) / SR
+    n = max(1, math.ceil((t - start) / 2.1))
+    for c in range(n):
+        a0, a1 = start + (t - start) * c / n, start + (t - start) * (c + 1) / n
+        k = 0 if (c == 0 and new) else 1 + cam % 7; cam += 1
+        if i == 0: k = [5, 1, 4][c % 3]  # hook: low and close
+        shots.append(dict(start=a0, end=a1, lineStart=start, scene=scene, newScene=new and c == 0, cam=k, set=place,
+            action=act, mood=mood or "happy", prop=prop or None, sign=sign or None, crowdAction=crowd or None, fx=fx or None,
+            crowd=8 if act in ("dance", "cheer") or crowd in ("panic", "cheer", "dance") else 4))
+        sfx.append((a0, "whoosh" if c == 0 and new else "tick"))
+    if mood == "shock": sfx.append((start, "hit"))
+    if fx == "confetti": sfx.append((start, "spark"))
+    if fx == "rain": sfx.append((start, "thunder"))
+    if act == "jump": sfx.append((start + .1, "boing"))
 
-shots, caps, wavs, t = [], [], [], 0.0
-for i, line in enumerate(story["lines"]):
-    mp3, wav = f"out/tmp/{i}.mp3", f"out/tmp/{i}.wav"
-    words = asyncio.run(say(line[lang], mp3))
-    run("ffmpeg", "-v", "error", "-y", "-i", mp3, "-af", "apad=pad_dur=0.2", "-ar", "44100", "-ac", "1", wav)
-    with wave.open(wav) as w: dur = w.getnframes() / w.getframerate()
-    if lang == "en" and words:
-        caps += [{"start": t + a, "end": t + a + d + 0.08, "text": x} for a, d, x in words]
-    else:  # Hindi voice, English captions: share the line time by word length
-        ws = line["en"].split(); total = sum(len(x) + 2 for x in ws); at = t
-        for x in ws:
-            d = (dur - 0.2) * (len(x) + 2) / total
-            caps.append({"start": at, "end": at + d, "text": x}); at += d
-    # long lines get a second camera angle
-    cuts = 2 if dur > 3.2 else 1
-    for c in range(cuts):
-        shots.append({**line, "start": t + dur * c / cuts, "end": t + dur * (c + 1) / cuts})
-    wavs.append(wav); t += dur
-
-open("out/tmp/list.txt", "w").write("".join(f"file '{os.path.basename(w)}'\n" for w in wavs))
-run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", "out/tmp/list.txt", "-c", "copy", "out/tmp/voice.wav")
-
-# self-made music bed (no copyright)
-random.seed(story["title"]); rate = 44100; notes = [262, 330, 392, 440, 523]; data = bytearray()
-step = int(rate * 0.25); f = 262
-for n in range(int(t * rate)):
-    k = n % step
-    if k == 0: f = random.choice(notes)
-    data += struct.pack("<h", int(2600 * math.exp(-k / 3000) * math.sin(2 * math.pi * f * k / rate)))
-with wave.open("out/tmp/music.wav", "wb") as w:
-    w.setparams((1, 2, rate, 0, "NONE", "")); w.writeframes(bytes(data))
-
-json.dump({"shots": shots, "captions": caps, "duration": t}, open("out/tmp/data.json", "w"))
-run("node", "town/render.mjs", f"out/{lang}.mp4")
+# ---- audio: voice + composed music (ducked) + synced effects ----
+voice = np.concatenate(voice); N = len(voice); rng = np.random.default_rng(len(story["lines"]))
+def tone(f, d, decay): x = np.arange(int(d * SR)) / SR; return (np.sin(2*np.pi*f*x) + .3*np.sin(4*np.pi*f*x)) * np.exp(-x*decay) * np.minimum(1, x*200)
+def sweep(f0, f1, d, decay): x = np.arange(int(d * SR)) / SR; return np.sin(2*np.pi*np.cumsum(f0 + (f1-f0)*x/d)/SR) * np.exp(-x*decay)
+def noise(d, decay, smooth): x = np.arange(int(d * SR)) / SR; return np.convolve(rng.standard_normal(len(x)), np.ones(smooth)/smooth, "same") * np.exp(-x*decay)
+def put(buf, at, a, g):
+    i = int(at * SR)
+    if i < len(buf): a = a[:len(buf) - i]; buf[i:i + len(a)] += a * g
+music = np.zeros(N); beat = 60 / 104
+midi = lambda m: 440 * 2 ** ((m - 69) / 12)
+chords = [(48, 64, 67, 72), (45, 64, 69, 72), (41, 65, 69, 72), (43, 62, 67, 71)]
+for b in range(int(N / SR / beat) + 1):
+    at = b * beat; ch = chords[(b // 4) % 4]
+    put(music, at, sweep(120, 45, .18, 18), .5 if b % 2 == 0 else .0)
+    if b % 2: put(music, at, noise(.14, 30, 3), .22)
+    for h in (0, .5):
+        put(music, at + h*beat, noise(.05, 90, 1), .05)
+        put(music, at + h*beat, tone(midi(ch[1 + (b*2 + int(h*2)) % 3] + 12), .3, 12), .09)
+    put(music, at, tone(midi(ch[0]), beat*.9, 3), .25)
+    if b % 4 == 0:
+        for m in ch[1:]: put(music, at, tone(midi(m), beat*4, .9), .045)
+fxbuf = np.zeros(N)
+for at, kind in sfx:
+    if kind == "whoosh": w = noise(.4, 2, 25); put(fxbuf, max(0, at - .18), w * np.sin(np.linspace(0, np.pi, len(w))), 1.1)
+    elif kind == "tick": put(fxbuf, at, sweep(900, 500, .07, 45), .08)
+    elif kind == "hit": put(fxbuf, at, sweep(160, 40, .6, 6) + noise(.6, 14, 6), .45)
+    elif kind == "spark":
+        for k, m in enumerate((84, 88, 91, 96)): put(fxbuf, at + k*.08, tone(midi(m), .5, 7), .12)
+    elif kind == "boing": put(fxbuf, at, sweep(180, 620, .28, 7), .2)
+    else: put(fxbuf, at, noise(1.8, 2.2, 90), 2.2)
+env = np.convolve(np.abs(voice), np.ones(8820)/8820, "same")
+duck = 1 - .6 * np.clip(env / .05, 0, 1)
+mix = voice / max(1e-6, np.abs(voice).max()) * .85 + music * duck * .28 + fxbuf * .55
+mix = np.clip(mix / max(1, np.abs(mix).max()), -1, 1)
+with wave.open("out/tmp/raw.wav", "wb") as w:
+    w.setparams((1, 2, SR, 0, "NONE", "")); w.writeframes((mix * 32000).astype("<i2").tobytes())
+sh("ffmpeg -v error -y -i out/tmp/raw.wav -af loudnorm=I=-14:TP=-1.5 -ar 48000 out/tmp/mix.wav")
+duration = N / SR
+print(lang, "duration", round(duration, 1), "shots", len(shots))
+json.dump(dict(shots=shots, words=words, captions=caps, duration=duration), open("out/tmp/data.json", "w"))
+if "--plan" in sys.argv: sys.exit()
+sh(f"node town/render.mjs out/{lang}.mp4")
 json.dump({k: story[k] for k in ("title", "description", "hashtags")}, open(f"out/{lang}.json", "w"), ensure_ascii=False)
 shutil.move(queue[0], "stories/done/" + os.path.basename(queue[0]))
 shutil.rmtree("out/tmp")
