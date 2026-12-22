@@ -2,6 +2,16 @@
 import asyncio, glob, json, math, os, random, shutil, struct, subprocess, sys, wave
 import edge_tts
 
+def report(kind, e, tb):  # show the error as a public GitHub annotation
+    import traceback
+    msg = "".join(traceback.format_exception(kind, e, tb))[-1500:] + (getattr(e, "stderr", None) or "")[-1500:]
+    print("::error::" + msg.replace("%", "%25").replace("\n", "%0A"))
+    sys.__excepthook__(kind, e, tb)
+sys.excepthook = report
+
+if not shutil.which("ffmpeg"):
+    subprocess.run("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core", shell=True, check=True)
+
 lang = sys.argv[1]
 queue = sorted(glob.glob(f"stories/queue/{lang}-*.json"))
 if not queue:
@@ -10,7 +20,10 @@ story = json.load(open(queue[0], encoding="utf-8"))
 VOICE = {"en": "en-US-AndrewMultilingualNeural", "hi": "hi-IN-MadhurNeural"}[lang]
 os.makedirs("out/tmp", exist_ok=True)
 
-def run(*a): subprocess.run(a, check=True)
+def run(*a):
+    r = subprocess.run(a, stderr=subprocess.PIPE, text=True)
+    sys.stderr.write(r.stderr)
+    if r.returncode: raise subprocess.CalledProcessError(r.returncode, a, stderr=r.stderr)
 
 async def say(text, path):
     words = []
