@@ -99,6 +99,14 @@ for b in range(int(N / SR / beat) + 1):
     put(music, at, tone(midi(ch[0]), beat*.9, 3), .25)
     if b % 4 == 0:
         for m in ch[1:]: put(music, at, tone(midi(m), beat*4, .9), .045)
+if os.path.exists("town/music.mp3"):  # supplied track replaces the synth bed, looped with a 1 s crossfade
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "town/music.mp3", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    tr = np.frombuffer(raw, "<f4").astype(float); tr = tr / max(1e-6, np.abs(tr).max())
+    X = SR; ramp = np.linspace(0, 1, X); music = tr.copy()
+    while len(music) < N:
+        music = np.concatenate([music[:-X], music[-X:] * (1 - ramp) + tr[:X] * ramp, tr[X:]])
+    music = music[:N] * .75
+    music[-SR:] *= np.linspace(1, 0, SR)
 fxbuf = np.zeros(N)
 for at, kind in sfx:
     if kind == "whoosh": w = noise(.4, 2, 25); put(fxbuf, max(0, at - .18), w * np.sin(np.linspace(0, np.pi, len(w))), 1.1)
