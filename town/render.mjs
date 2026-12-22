@@ -13,6 +13,7 @@ async function open() {
   await page.evaluate(w => window.RW = w, +(process.env.RW || 810));
   await page.addScriptTag({path: 'node_modules/three/build/three.min.js'});
   await page.addScriptTag({path: 'town/scene.js'});
+  await page.addScriptTag({path: 'town/stages.js'});
   await page.evaluate(d => window.init(d), data);
   return {browser, page, shot: async t => Buffer.from((await page.evaluate(t => window.draw(t), t)).split(',')[1], 'base64')};
 }

@@ -40,8 +40,8 @@ def say(text, speed):
 voice, shots, words, caps, sfx = [], [], [], [], []
 t, cam, scene, prev = 0.0, 0, 0, None
 for i, ln in enumerate(story["lines"]):
-    f = (ln.split("|") + [""] * 9)[:9]
-    place, act, mood, prop, sign, crowd, fx, text, sub = f
+    f = (ln.split("|") + [""] * 10)[:10]
+    place, act, mood, prop, sign, crowd, fx, text, sub, stage = f
     sub = sub or text
     if place != prev: scene += 1; prev = place; new = True
     else: new = False
@@ -69,7 +69,7 @@ for i, ln in enumerate(story["lines"]):
         a0, a1 = start + (t - start) * c / n, start + (t - start) * (c + 1) / n
         k = 0 if (c == 0 and new) else 1 + cam % 7; cam += 1
         if i == 0: k = [5, 1, 4][c % 3]  # hook: low and close
-        shots.append(dict(start=a0, end=a1, lineStart=start, scene=scene, newScene=new and c == 0, cam=k, set=place,
+        shots.append(dict(start=a0, end=a1, lineStart=start, lineEnd=t, stage=stage or None, scene=scene, newScene=new and c == 0, cam=k, set=place,
             action=act, mood=mood or "happy", prop=prop or None, sign=sign or None, crowdAction=crowd or None, fx=fx or None,
             crowd=8 if act in ("dance", "cheer") or crowd in ("panic", "cheer", "dance") else 4))
         sfx.append((a0, "whoosh" if c == 0 and new else "tick"))
@@ -119,6 +119,7 @@ duration = N / SR
 print(lang, "duration", round(duration, 1), "shots", len(shots))
 json.dump(dict(shots=shots, words=words, captions=caps, duration=duration), open("out/tmp/data.json", "w"))
 if "--plan" in sys.argv: sys.exit()
+assert duration >= 90, f"video is only {duration:.1f}s, minimum is 90"
 sh(f"node town/render.mjs out/{lang}.mp4")
 json.dump({k: story[k] for k in ("title", "description", "hashtags")}, open(f"out/{lang}.json", "w"), ensure_ascii=False)
 shutil.move(queue[0], "stories/done/" + os.path.basename(queue[0]))

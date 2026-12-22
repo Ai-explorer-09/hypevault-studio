@@ -94,16 +94,19 @@ function world(set,seed){const sc=new T.Scene(),r=rnd(seed),dark=set==='night'||
  else{ground('tile','#3a2060');box(sc,14,.4,6,0x7b2cbf,0,-.19,-1);for(let i=0;i<16;i++)box(sc,.35,9,.35,mat(COLS[i%8],{emissive:COLS[i%8],emissiveIntensity:1.6}),-11+i*1.47,4.5,-9);for(const x of[-4,0,4]){const l=new T.PointLight(COLS[(x+8)/4],45,14);l.position.set(x,5,0);sc.add(l)}
   for(let i=0;i<60;i++){const x=(i%15-7)*1.1,z=4+Math.floor(i/15)*1.1;box(sc,.7,.9,.4,COLS[i%8],x,-.1+Math.floor(i/15)*.1,z+6);ball(sc,.3,0xf5c7a0,x,.65,z+6)}}
  return sc}
+function fxBits(sc,s,r){const bits=[],kind=s.fx;if(kind)for(let k=0;k<(kind==='rain'?260:110);k++){const m=kind==='rain'?box(sc,.02,.45,.02,mat(0xaad8ff,{emissive:0x3377aa}),0,0,0,.005):box(sc,.11,.11,.02,mat(COLS[k%8],{emissive:COLS[k%8]}),0,0,0,.005);m.castShadow=false;bits.push([m,(r()-.5)*11,r()*8,(r()-.6)*7,.6+r()])}
+ return bits}
 function buildShot(s,i){const sc=world(s.set,1000+s.scene*97),r=rnd(i*31+5);
  const hero=person(0x1f6fe0,0x4a2a14,0,true);sc.add(hero);
  const crowd=[];const spots=[[-2.1,-2],[2.1,-2.1],[-3.2,-1],[3.2,-1.2],[-.9,-3.2],[1.1,-3.4],[-2.6,-3],[2.7,-2.9]];
  for(let k=0;k<(s.prop==='mayor'?0:s.crowd??4);k++){const p=person(COLS[(k+s.scene)%8],[0x222222,0x8a4b22,0xf2cf63,0xd8d8d8][k%4],1+(k+s.scene)%3);const[x,z]=spots[k];p.position.set(x,0,z);p.rotation.y=-x*.14;sc.add(p);crowd.push(p)}
+ if(s.stage){crowd.forEach(p=>sc.remove(p));const S={sc,hero,s};if(s.sign){const m=sign(s.sign,4);m.position.set(0,5,-4);sc.add(m)}STAGES[s.stage].build(S);return{sc,hero,crowd:[],bits:fxBits(sc,s,r),s,S}}
  let star=null;
  if(s.prop==='mayor'){star=person(0x333344,0xd8d8d8,2);star.position.set(.95,-.1,.2);star.rotation.y=-.4;box(star.u.neck,.66,.5,.66,0x15151a,0,1.2,0);sc.add(star);box(sc,1.5,.7,1.1,0x7d8590,0.95,.3,-.15,.3)}
  if(s.prop==='lake'){const w=add(sc,new T.CircleGeometry(2.4,40),mat(0x2196f3,{metalness:.4,roughness:.15}),2.2,.04,-.6);w.rotation.x=-Math.PI/2}
  let item=null;if(s.prop&&s.prop!=='mayor'){item=prop(s.prop==='lake'?'fish':s.prop==='toss'?'burger':s.prop);item.scale.setScalar(.62);sc.add(item);if(s.prop!=='spring')for(const p of crowd.slice(0,4))if(['hold','lift'].includes(s.crowdAction)){const q=prop(s.prop);q.scale.setScalar(.45);q.position.set(0,s.crowdAction==='lift'?3.25:1.3,s.crowdAction==='lift'?0:.8);p.u.body.add(q)}}
  if(s.sign){const m=sign(s.sign,4);m.position.set(0,5,-4);sc.add(m);for(const x of[-1.7,1.7])cyl(sc,.07,.07,4,0x3a2a20,x,2.2,-4.15)}
- const bits=[],kind=s.fx;if(kind)for(let k=0;k<(kind==='rain'?260:110);k++){const m=kind==='rain'?box(sc,.02,.45,.02,mat(0xaad8ff,{emissive:0x3377aa}),0,0,0,.005):box(sc,.11,.11,.02,mat(COLS[k%8],{emissive:COLS[k%8]}),0,0,0,.005);m.castShadow=false;bits.push([m,(r()-.5)*11,r()*8,(r()-.6)*7,.6+r()])}
+ const bits=fxBits(sc,s,r);
  let bang=null;if(s.mood==='shock'){bang=new T.Group();const m=mat(0xffe81f,{emissive:0xffb300});box(bang,.18,.62,.18,m,0,.3,0,.07);box(bang,.18,.18,.18,m,0,-.2,0,.07);sc.add(bang)}
  return{sc,hero,crowd,star,item,bits,bang,s}}
 let shots={},D;
@@ -115,14 +118,15 @@ const CAMS=[[[0,4.2,15],[0,2.7,9.5],[0,2.2,0],[0,2,0],48],[[.5,2.5,4.6],[-.2,2.5
 window.draw=t=>{let i=D.shots.findIndex(s=>t<s.end);if(i<0)i=D.shots.length-1;const S=get(i),{sc,hero,crowd,star,item,bits,bang,s}=S,len=s.end-s.start,lt=t-s.start,k=cl(lt/len),gt=t;
  const act=s.action||'wave';hero.position.set(0,0,.3);hero.rotation.y=0;
  if(act==='walk'||act==='run'){hero.position.z=-2+((gt-s.lineStart)*(act==='run'?1.8:1.1))%3.2}
- pose(hero,act,gt,0);if(star){pose(star,'wave',gt,2);for(const l of[star.u.lL,star.u.lR]){l.hip.rotation.x=-1.5;l.knee.rotation.x=1.5}star.u.fm.map=face('smug',0,(gt%2.7)<.12);hero.position.x=-.8;hero.rotation.y=.45}crowd.forEach((p,n)=>pose(p,s.crowdAction||['wave','cheer','shrug','dance'][n%4],gt,n*1.7));
- const mood=s.mood||'happy',talk=D.words.some(w=>gt>=w.start&&gt<w.end),mouth=talk?1+Math.floor(gt*11)%3:0;hero.u.fm.map=face(mood,mood==='shock'?0:mouth,(gt%3.1)<.12);
+ const mood=s.mood||'happy';if(S.S){STAGES[s.stage].run(S.S,cl((gt-s.lineStart)/(s.lineEnd-s.lineStart)*1.1),gt);hero.u.fm.map=face(mood,0,(gt%3.1)<.12)}else{pose(hero,act,gt,0);if(star){pose(star,'wave',gt,2);for(const l of[star.u.lL,star.u.lR]){l.hip.rotation.x=-1.5;l.knee.rotation.x=1.5}star.u.fm.map=face('smug',0,(gt%2.7)<.12);hero.position.x=-.8;hero.rotation.y=.45}crowd.forEach((p,n)=>pose(p,s.crowdAction||['wave','cheer','shrug','dance'][n%4],gt,n*1.7));
+ const talk=D.words.some(w=>gt>=w.start&&gt<w.end),mouth=talk?1+Math.floor(gt*11)%3:0;hero.u.fm.map=face(mood,mood==='shock'?0:mouth,(gt%3.1)<.12);
  crowd.forEach((p,n)=>p.u.fm.map=face(s.crowdMood||(mood==='shock'?'shock':['happy','happy2','smug','happy'][n%4]),0,((gt+n*.7)%2.9)<.12));
  if(item){const h=hero.position,b=hero.u.body.position.y;if(act==='lift')item.position.set(h.x,3.45+b,h.z);else if(s.prop==='toss'){const q=(lt*.9)%1;item.position.set(h.x+.9-q*.4,1.2+Math.sin(q*Math.PI)*3.2,h.z+.6);item.rotation.z=q*6}else if(s.prop==='lake'){const q=cl(lt/1.3);item.position.set(h.x+.7+q*1.6,1.6+Math.sin(q*Math.PI)*2.2-q*1.6,h.z+.6-q*1.2);item.rotation.z=q*9}else if(act==='hold')item.position.set(h.x,1.3+b,h.z+.82);else item.position.set(1.15,.45,h.z+.7);item.rotation.y=Math.sin(gt*1.5)*.25}
+ }
  for(const[m,x,y,z,v]of bits){const fall=s.fx==='rain'?14:1.6;m.position.set(x+(s.fx==='rain'?0:Math.sin(gt*2+y)*.3),(y-gt*fall*v%8+8)%8,z);if(s.fx!=='rain')m.rotation.set(gt*4*v,gt*3,v)}
  if(bang){bang.position.set(.85,3.6+Math.sin(gt*9)*.08,hero.position.z);bang.scale.setScalar(ease(cl(lt*6))*(1+.1*Math.sin(gt*18)))}
- const c=CAMS[s.cam%CAMS.length],e=ease(k),L=(a,b)=>a.map((v,n)=>v+(b[n]-v)*e);cam.position.set(...L(c[0],c[1]));const lk=L(c[2],c[3]);cam.fov=c[4]*(1-.14*Math.max(0,1-lt*5));cam.updateProjectionMatrix();
- const shake=(mood==='shock'?.12:0)*Math.max(0,1-lt*1.6);cam.position.x+=Math.sin(gt*55)*shake;cam.position.y+=Math.cos(gt*47)*shake;cam.lookAt(lk[0],lk[1],lk[2]+hero.position.z*.6);
+ const c=s.stage?[[s.cam%2?1.6:-.3,3,s.cam%2?9:10],[s.cam%2?.8:0,2.6,8.2],[0,1.9,0],[0,1.9,0],46]:CAMS[s.cam%CAMS.length],e=ease(k),L=(a,b)=>a.map((v,n)=>v+(b[n]-v)*e);cam.position.set(...L(c[0],c[1]));const lk=L(c[2],c[3]);cam.fov=c[4]*(1-.14*Math.max(0,1-lt*5));cam.updateProjectionMatrix();
+ const shake=(mood==='shock'?.12:0)*Math.max(0,1-lt*1.6);cam.position.x+=Math.sin(gt*55)*shake;cam.position.y+=Math.cos(gt*47)*shake;cam.lookAt(lk[0],lk[1],lk[2]+(s.stage?0:hero.position.z*.6));
  R.render(sc,cam);g.drawImage(R.domElement,0,0);
  // bloom, vignette, cut transition
  g.save();g.globalCompositeOperation='screen';g.globalAlpha=.22;g.filter=`blur(${W/60}px) brightness(.85) contrast(1.5)`;g.drawImage(R.domElement,0,0);g.restore();
