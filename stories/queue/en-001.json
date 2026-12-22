@@ -1,0 +1,84 @@
+{
+ "title": "In This Town, Everybody Walks With a Fish 🐟",
+ "description": "One town. One strange rule. Wait for the ending. Follow for more crazy stories.",
+ "hashtags": [
+  "#shorts",
+  "#funny",
+  "#story",
+  "#inthistown"
+ ],
+ "lines": [
+  {
+   "set": "street",
+   "action": "hold",
+   "en": "In this town, everybody must carry a fish.",
+   "prop": "fish",
+   "sign": "NO FISH, NO ENTRY",
+   "crowdAction": "hold"
+  },
+  {
+   "set": "street",
+   "action": "walk",
+   "en": "You wake up, you grab your fish, you go to work.",
+   "prop": "fish"
+  },
+  {
+   "set": "school",
+   "action": "lift",
+   "en": "At school, the bigger your fish, the better your marks.",
+   "prop": "fish",
+   "sign": "FISH EXAM TODAY",
+   "mood": "shock"
+  },
+  {
+   "set": "shop",
+   "action": "point",
+   "en": "Want to buy bread? The baker does not look at your money. He looks at your fish.",
+   "prop": "fish",
+   "sign": "SHOW FISH TO PAY"
+  },
+  {
+   "set": "field",
+   "action": "panic",
+   "en": "One day, the mayor dropped his fish. Everybody screamed for three days.",
+   "mood": "shock",
+   "crowdAction": "panic"
+  },
+  {
+   "set": "night",
+   "action": "hold",
+   "en": "People sleep with their fish. They sing to their fish. One man married his fish.",
+   "prop": "fish",
+   "crowdAction": "jump"
+  },
+  {
+   "set": "street",
+   "action": "walk",
+   "en": "But I have a secret. My fish is not real.",
+   "prop": "pillow",
+   "mood": "shock"
+  },
+  {
+   "set": "street",
+   "action": "hold",
+   "en": "It is a pillow. With a face.",
+   "prop": "pillow"
+  },
+  {
+   "set": "street",
+   "action": "panic",
+   "en": "And today, it started to rain.",
+   "prop": "pillow",
+   "mood": "shock",
+   "crowdAction": "point",
+   "sign": "FISH POLICE"
+  },
+  {
+   "set": "night",
+   "action": "wave",
+   "en": "Follow for more crazy stories.",
+   "crowd": 7,
+   "crowdAction": "jump"
+  }
+ ]
+}

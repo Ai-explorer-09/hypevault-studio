@@ -1,0 +1,82 @@
+{
+ "title": "इस शहर में सबको कूदकर चलना पड़ता है 😂 In This Town",
+ "description": "एक शहर, एक अजीब नियम। आखिर तक देखो। Follow for more crazy stories.",
+ "hashtags": [
+  "#shorts",
+  "#funny",
+  "#hindistory",
+  "#inthistown"
+ ],
+ "lines": [
+  {
+   "set": "street",
+   "action": "jump",
+   "en": "In this town, nobody is allowed to walk. Everybody jumps.",
+   "sign": "NO WALKING",
+   "crowdAction": "jump",
+   "hi": "इस शहर में चलना मना है। सबको कूदना पड़ता है।"
+  },
+  {
+   "set": "school",
+   "action": "jump",
+   "en": "Teachers jump while teaching. Students jump while sleeping.",
+   "crowdAction": "jump",
+   "hi": "टीचर कूदकर पढ़ाते हैं, और बच्चे कूदते-कूदते सोते हैं।"
+  },
+  {
+   "set": "shop",
+   "action": "lift",
+   "en": "The shopkeeper throws your burger up, and you catch it in the air.",
+   "prop": "burger",
+   "sign": "JUMP TO EAT",
+   "crowdAction": "jump",
+   "hi": "दुकानदार बर्गर ऊपर फेंकता है, और आपको हवा में पकड़ना पड़ता है।"
+  },
+  {
+   "set": "field",
+   "action": "panic",
+   "en": "An old man once stood still. The police cried for one week.",
+   "mood": "shock",
+   "crowdAction": "panic",
+   "hi": "एक बार एक अंकल खड़े रह गए। पुलिस पूरे हफ्ते रोई।"
+  },
+  {
+   "set": "night",
+   "action": "jump",
+   "en": "Even at night, the whole town jumps in bed. No one has slept since 1995.",
+   "prop": "pillow",
+   "crowdAction": "jump",
+   "hi": "रात को भी पूरा शहर बिस्तर पर कूदता है। 1995 से कोई सोया नहीं।"
+  },
+  {
+   "set": "street",
+   "action": "walk",
+   "en": "But me? I have never jumped. Not even once.",
+   "mood": "shock",
+   "hi": "लेकिन मैं? मैं आज तक एक बार भी नहीं कूदा।"
+  },
+  {
+   "set": "street",
+   "action": "walk",
+   "en": "I just tie springs to my house and let the house jump.",
+   "hi": "मैंने अपने घर के नीचे स्प्रिंग लगा दी। अब घर कूदता है।"
+  },
+  {
+   "set": "street",
+   "action": "panic",
+   "en": "Today, the spring broke.",
+   "mood": "shock",
+   "sign": "JUMP POLICE",
+   "crowdAction": "point",
+   "hi": "और आज, स्प्रिंग टूट गई।"
+  },
+  {
+   "set": "night",
+   "action": "wave",
+   "en": "Follow for more crazy stories.",
+   "crowd": 7,
+   "crowdAction": "jump",
+   "hi": "ऐसी और मज़ेदार कहानियों के लिए फॉलो करो।"
+  }
+ ]
+}
