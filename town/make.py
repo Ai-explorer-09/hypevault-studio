@@ -48,8 +48,13 @@ if "--plan" not in sys.argv:
         subprocess.run(f"/tmp/cb/bin/python town/cb.py {lang} out/tmp/texts.json out/tmp", shell=True, check=True, timeout=2400)
         CB = []
         for i in range(len(story["lines"])):
-            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"out/tmp/cb{i}.wav", "-af", "silenceremove=stop_periods=-1:stop_duration=0.45:stop_threshold=-42dB,atempo=1.05", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"out/tmp/cb{i}.wav", "-af", "silenceremove=stop_periods=-1:stop_duration=0.45:stop_threshold=-42dB,atempo=0.97", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
             CB.append(np.frombuffer(raw, "<f4").astype(float))
+        spoken, room = sum(map(len, CB)) / SR, 94 - .3 * len(CB)
+        if spoken < room:  # too short for the 90 s minimum: slow the delivery slightly (never below 0.86x)
+            f = max(.86, spoken / room)
+            CB = [np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"atempo={f:.3f}", "-f", "f32le", "-"], input=x.astype("<f4").tobytes(), capture_output=True, check=True).stdout, "<f4").astype(float) for x in CB]
+        print("narration seconds", round(sum(map(len, CB)) / SR, 1))
         ENGINE = "chatterbox"
     except Exception as e:
         CB = None
