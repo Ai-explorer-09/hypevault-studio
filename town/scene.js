@@ -75,9 +75,12 @@ const SKY={street:['#2f8fe8','#cfeeff'],park:['#1d86f0','#d4f2ff'],shop:['#ff9e5
 function world(set,seed){const sc=new T.Scene(),r=rnd(seed),dark=set==='night'||set==='room'||set==='stage',[a,b]=SKY[set]||SKY.street,hex=c=>'#'+c.toString(16).padStart(6,'0');
  sc.background=tex(16,512,x=>{const q=x.createLinearGradient(0,0,0,512);q.addColorStop(0,a);q.addColorStop(.75,b);x.fillStyle=q;x.fillRect(0,0,16,512)});sc.fog=new T.Fog(b,28,80);
  sc.add(new T.HemisphereLight(dark?0x8899ff:0xdff1ff,0x8a6a4a,dark?.9:1.25));
- const sun=new T.DirectionalLight(dark?0x9db4ff:0xffe6bd,dark?1.5:2.6);sun.position.set(7,11,8);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.bias=-.0004;sun.shadow.radius=4;Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11});sc.add(sun);
+ const sun=new T.DirectionalLight(dark?0x9db4ff:0xffe6bd,dark?1.5:2.6);sun.position.set(7,11,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0004;sun.shadow.radius=4;Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11});sc.add(sun);
  const rim=new T.DirectionalLight(dark?0xff6ad5:0xaad4ff,1.4);rim.position.set(-8,6,-6);sc.add(rim);
  const ground=(kind,c)=>{const o=add(sc,new T.PlaneGeometry(90,90),pattern(kind,c,[30,30]));o.rotation.x=-Math.PI/2;o.castShadow=false};
+ if(set==='town'){sun.shadow.camera.left=sun.shadow.camera.bottom=-32;sun.shadow.camera.right=sun.shadow.camera.top=32;sun.position.set(20,35,18);sc.fog=new T.Fog(b,70,190);townWorld(sc,r);
+  sc.userData.mob=mob(sc,240,(i,q)=>i<90?{x:Math.cos(i*2.4)*(1+i%9*.4),z:Math.sin(i*2.4)*(1+i%9*.4),ry:q()*6}:{x:[-12,0,12][i%3]+(q()-.5)*2.6,z:(q()-.5)*60,ry:q()*6},seed);return sc}
+ if(set!=='room'&&set!=='school'&&set!=='shop')sc.userData.mob=mob(sc,set==='stage'?90:54,(i,q)=>({x:(i%18-8.5)*1.15+(q()-.5)*.5,z:-4.6-Math.floor(i/18)*1.3,ry:(q()-.5)*.5}),seed);
  if(!dark)for(let i=0;i<9;i++){const cx=(r()-.5)*60,cy=13+r()*12;for(let k=0;k<4;k++)box(sc,2.4+r()*2,1.1+r(),1.5,mat(0xffffff,{emissive:0x99aabb}),cx+k*1.5,cy+r()*.6,-38,.5).castShadow=false}
  else for(let i=0;i<90;i++)ball(sc,.05+r()*.05,mat(0xffffff,{emissive:0xffffff}),(r()-.5)*70,8+r()*28,-40);
  if(set==='street'||set==='night'){ground('cobble','#9aa1ab');for(let i=0;i<7;i++){const w=3.6+r();building(sc,(i-3)*4.3,-9-r()*1.5,w,4.5+r()*5,hex(COLS[(i+seed)%8]),r,dark)}
@@ -109,6 +112,7 @@ function buildShot(s,i){const sc=world(s.set,1000+s.scene*97),r=rnd(i*31+5);
  const bits=fxBits(sc,s,r);
  let bang=null;if(s.mood==='shock'){bang=new T.Group();const m=mat(0xffe81f,{emissive:0xffb300});box(bang,.18,.62,.18,m,0,.3,0,.07);box(bang,.18,.18,.18,m,0,-.2,0,.07);sc.add(bang)}
  return{sc,hero,crowd,star,item,bits,bang,s}}
+const AIR=[[[34,34,34],[14,26,40],[0,0,0],[0,0,0],48],[[0,55,14],[0,30,20],[0,0,0],[0,1,0],46],[[-30,16,26],[-10,12,34],[0,2,-4],[0,2,0],50],[[0,9,30],[0,5,14],[0,2,0],[0,2,0],52]];
 let shots={},D;
 window.init=d=>{D=d};
 function get(i){if(!shots[i]){for(const k in shots)if(k<i-1){shots[k].sc.background.dispose();shots[k].sc.traverse(o=>{o.shadow?.map?.dispose();for(const m of[o.material].flat())m?.map?.dispose()});delete shots[k]}shots[i]=buildShot(D.shots[i],i)}return shots[i]}
@@ -125,13 +129,14 @@ window.draw=t=>{let i=D.shots.findIndex(s=>t<s.end);if(i<0)i=D.shots.length-1;co
  }
  for(const[m,x,y,z,v]of bits){const fall=s.fx==='rain'?14:1.6;m.position.set(x+(s.fx==='rain'?0:Math.sin(gt*2+y)*.3),(y-gt*fall*v%8+8)%8,z);if(s.fx!=='rain')m.rotation.set(gt*4*v,gt*3,v)}
  if(bang){bang.position.set(.85,3.6+Math.sin(gt*9)*.08,hero.position.z);bang.scale.setScalar(ease(cl(lt*6))*(1+.1*Math.sin(gt*18)))}
- const c=s.stage?[[s.cam%2?1.6:-.3,3,s.cam%2?9:10],[s.cam%2?.8:0,2.6,8.2],[0,1.9,0],[0,1.9,0],46]:CAMS[s.cam%CAMS.length],e=ease(k),L=(a,b)=>a.map((v,n)=>v+(b[n]-v)*e);cam.position.set(...L(c[0],c[1]));const lk=L(c[2],c[3]);cam.fov=c[4]*(1-.14*Math.max(0,1-lt*5));cam.updateProjectionMatrix();
+ const c=s.set==='town'&&!s.stage?AIR[s.cam%AIR.length]:STAGES[s.stage]?.cam||(s.stage?[[s.cam%2?1.6:-.3,3,s.cam%2?9:10],[s.cam%2?.8:0,2.6,8.2],[0,1.9,0],[0,1.9,0],46]:CAMS[s.cam%CAMS.length]),e=ease(k),L=(a,b)=>a.map((v,n)=>v+(b[n]-v)*e);cam.position.set(...L(c[0],c[1]));const lk=L(c[2],c[3]);cam.fov=c[4]*(1-.14*Math.max(0,1-lt*5));cam.updateProjectionMatrix();
  const shake=(mood==='shock'?.12:0)*Math.max(0,1-lt*1.6);cam.position.x+=Math.sin(gt*55)*shake;cam.position.y+=Math.cos(gt*47)*shake;cam.lookAt(lk[0],lk[1],lk[2]+(s.stage?0:hero.position.z*.6));
- R.render(sc,cam);g.drawImage(R.domElement,0,0);
+ sc.userData.mob?.(gt);R.render(sc,cam);g.drawImage(R.domElement,0,0);
  // bloom, vignette, cut transition
  g.save();g.globalCompositeOperation='screen';g.globalAlpha=.22;g.filter=`blur(${W/60}px) brightness(.85) contrast(1.5)`;g.drawImage(R.domElement,0,0);g.restore();
  const v=g.createRadialGradient(W/2,H/2,H*.3,W/2,H/2,H*.68);v.addColorStop(0,'#0000');v.addColorStop(1,'#0007');g.fillStyle=v;g.fillRect(0,0,W,H);
  if(s.newScene&&lt<.18&&i){g.fillStyle=`rgba(255,255,255,${.75*(1-lt/.18)})`;g.fillRect(0,0,W,H)}
+ if(s.fx==='huss'){const u=W/720,n=Math.floor(gt*2.6),k=(gt*2.6)%1;g.save();g.translate(W*(n%2?.72:.28),H*(.2+.05*(n%3)));g.rotate(n%2?.18:-.18);g.scale(u*(1+.5*(1-k)),u*(1+.5*(1-k)));g.font='900 92px "DejaVu Sans",sans-serif';g.textAlign='center';g.lineWidth=16;g.strokeStyle='#000';g.fillStyle='#4dffea';g.strokeText('HUSS!',0,0);g.fillText('HUSS!',0,0);g.restore()}
  caption(gt);return out.toDataURL('image/jpeg',.92)};
 function caption(t){const c=D.captions.find(c=>t>=c.start&&t<c.end);if(!c)return;const u=W/720,pop=1+.18*Math.max(0,1-(t-c.start)*8);g.save();g.translate(W/2,H*.73);g.scale(pop*u,pop*u);g.font='900 62px "DejaVu Sans",sans-serif';g.textBaseline='middle';g.lineJoin='round';
  const lines=[[]];for(const w of c.words){const l=lines.at(-1);if(l.length&&g.measureText([...l,w].map(x=>x.text.toUpperCase()).join(' ')).width>600)lines.push([w]);else l.push(w)}

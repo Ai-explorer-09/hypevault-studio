@@ -10,10 +10,11 @@ async function open() {
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   const page = await browser.newPage();
   page.on('pageerror', e => { console.error(e); process.exit(1); });
-  await page.evaluate(w => window.RW = w, +(process.env.RW || 810));
+  await page.evaluate(w => window.RW = w, +(process.env.RW || 648));
   await page.addScriptTag({path: 'node_modules/three/build/three.min.js'});
   await page.addScriptTag({path: 'town/scene.js'});
   await page.addScriptTag({path: 'town/stages.js'});
+  await page.addScriptTag({path: 'town/extra.js'});
   await page.evaluate(d => window.init(d), data);
   return {browser, page, shot: async t => Buffer.from((await page.evaluate(t => window.draw(t), t)).split(',')[1], 'base64')};
 }

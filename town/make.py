@@ -38,6 +38,17 @@ def say(text, speed):
     return np.interp(np.arange(0, len(a), sr / SR), np.arange(len(a)), a)
 
 voice, shots, words, caps, sfx = [], [], [], [], []
+REC = None
+if story.get("audio"):
+    saved = f"stories/audio/{os.path.basename(queue[0])[:-5]}.mp3"
+    os.makedirs("stories/audio", exist_ok=True)
+    if not os.path.exists(saved):
+        req = urllib.request.Request(story["audio"], headers={"User-Agent": "Mozilla/5.0"})
+        open(saved, "wb").write(urllib.request.urlopen(req, timeout=120).read())
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", saved, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    full = np.frombuffer(raw, "<f4").astype(float)
+    cuts = [int(x * SR) for x in story["starts"]] + [len(full)]
+    REC = [full[a:b] for a, b in zip(cuts, cuts[1:])]
 t, cam, scene, prev = 0.0, 0, 0, None
 for i, ln in enumerate(story["lines"]):
     f = (ln.split("|") + [""] * 10)[:10]
@@ -49,10 +60,13 @@ for i, ln in enumerate(story["lines"]):
     # sentence by sentence: natural pauses, and captions stay in sync
     parts = [p for p in re.split(r"(?<=[.?!।…])\s+", text.strip()) if p]
     subs = [p for p in re.split(r"(?<=[.?!…])\s+", sub.strip()) if p]
-    if len(subs) != len(parts): parts, subs = [text], [sub]
+    if len(subs) != len(parts) or REC: parts, subs = [text], [sub]
     start = t
     for j, (p, s) in enumerate(zip(parts, subs)):
-        a = say(p, speed + (.04 if p.endswith("!") else 0))
+        if REC:
+            a = REC[i]; loud = np.where(np.abs(a) > .012)[0]
+            a = a[max(0, loud[0] - 300):loud[-1] + 1500]
+        else: a = say(p, speed + (.04 if p.endswith("!") else 0))
         dur = len(a) / SR
         ws = s.split(); weight = [len(w) + 2 + (5 if w[-1] in ",;:" else 0) for w in ws]; at = t
         ww = []
@@ -75,6 +89,8 @@ for i, ln in enumerate(story["lines"]):
         sfx.append((a0, "whoosh" if c == 0 and new else "tick"))
     if mood == "shock": sfx.append((start, "hit"))
     if fx == "confetti": sfx.append((start, "spark"))
+    if fx == "huss":
+        for k in range(int((t - start) * 2.6)): sfx.append((start + k / 2.6, "huss"))
     if fx == "rain": sfx.append((start, "thunder"))
     if act == "jump": sfx.append((start + .1, "boing"))
 
@@ -99,7 +115,7 @@ for b in range(int(N / SR / beat) + 1):
     put(music, at, tone(midi(ch[0]), beat*.9, 3), .25)
     if b % 4 == 0:
         for m in ch[1:]: put(music, at, tone(midi(m), beat*4, .9), .045)
-TRACK = {"en": "Monkeys Spinning Monkeys", "hi": "Sneaky Snitch"}[lang]  # Kevin MacLeod, CC BY 4.0
+TRACK = "Carefree"  # Kevin MacLeod, CC BY 4.0
 credit = ""
 try:
     url = "https://incompetech.com/music/royalty-free/mp3-royaltyfree/" + urllib.request.quote(TRACK) + ".mp3"
@@ -123,11 +139,12 @@ for at, kind in sfx:
     elif kind == "hit": put(fxbuf, at, sweep(160, 40, .6, 6) + noise(.6, 14, 6), .45)
     elif kind == "spark":
         for k, m in enumerate((84, 88, 91, 96)): put(fxbuf, at + k*.08, tone(midi(m), .5, 7), .12)
+    elif kind == "huss": w = noise(.22, 6, 6); put(fxbuf, at, w * np.sin(np.linspace(0, np.pi, len(w))), .5)
     elif kind == "boing": put(fxbuf, at, sweep(180, 620, .28, 7), .2)
     else: put(fxbuf, at, noise(1.8, 2.2, 90), 2.2)
 env = np.convolve(np.abs(voice), np.ones(8820)/8820, "same")
-duck = 1 - .6 * np.clip(env / .05, 0, 1)
-mix = voice / max(1e-6, np.abs(voice).max()) * .85 + music * duck * .28 + fxbuf * .55
+duck = 1 - .45 * np.clip(env / .05, 0, 1)
+mix = voice / max(1e-6, np.abs(voice).max()) * .85 + music * duck * .55 + fxbuf * .55
 mix = np.clip(mix / max(1, np.abs(mix).max()), -1, 1)
 with wave.open("out/tmp/raw.wav", "wb") as w:
     w.setparams((1, 2, SR, 0, "NONE", "")); w.writeframes((mix * 32000).astype("<i2").tobytes())
