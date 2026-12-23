@@ -38,6 +38,21 @@ def say(text, speed):
     return np.interp(np.arange(0, len(a), sr / SR), np.arange(len(a)), a)
 
 voice, shots, words, caps, sfx = [], [], [], [], []
+CB, ENGINE = None, "vidIQ" if story.get("audio") else "kokoro"
+if lang == "en" and "--plan" not in sys.argv:
+    try:
+        texts = [l.split("|")[7].strip() for l in story["lines"]]
+        json.dump(texts, open("out/tmp/texts.json", "w"))
+        sh(f"{sys.executable} -m pip install -q uv && uv venv -q -p 3.11 /tmp/cb && VIRTUAL_ENV=/tmp/cb uv pip install -q chatterbox-tts 'setuptools<80' --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match")
+        subprocess.run("/tmp/cb/bin/python town/cb.py out/tmp/texts.json out/tmp", shell=True, check=True, timeout=1500)
+        CB = []
+        for i in range(len(texts)):
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"out/tmp/cb{i}.wav", "-af", "atempo=1.06", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+            CB.append(np.frombuffer(raw, "<f4").astype(float))
+        ENGINE = "chatterbox"
+    except Exception as e:
+        CB = None
+        print(f"::warning::Chatterbox failed, used Kokoro: {e}")
 REC = None
 if story.get("audio"):
     saved = f"stories/audio/{os.path.basename(queue[0])[:-5]}.mp3"
@@ -49,6 +64,13 @@ if story.get("audio"):
     full = np.frombuffer(raw, "<f4").astype(float)
     cuts = [int(x * SR) for x in story["starts"]] + [len(full)]
     REC = [full[a:b] for a, b in zip(cuts, cuts[1:])]
+    for n, url in story.get("patch", {}).items():
+        f = f"stories/audio/{os.path.basename(queue[0])[:-5]}-{n}.mp3"
+        if not os.path.exists(f):
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            open(f, "wb").write(urllib.request.urlopen(req, timeout=120).read())
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+        REC[int(n)] = np.frombuffer(raw, "<f4").astype(float)
 t, cam, scene, prev = 0.0, 0, 0, None
 for i, ln in enumerate(story["lines"]):
     f = (ln.split("|") + [""] * 10)[:10]
@@ -60,11 +82,11 @@ for i, ln in enumerate(story["lines"]):
     # sentence by sentence: natural pauses, and captions stay in sync
     parts = [p for p in re.split(r"(?<=[.?!।…])\s+", text.strip()) if p]
     subs = [p for p in re.split(r"(?<=[.?!…])\s+", sub.strip()) if p]
-    if len(subs) != len(parts) or REC: parts, subs = [text], [sub]
+    if len(subs) != len(parts) or REC or CB: parts, subs = [text], [sub]
     start = t
     for j, (p, s) in enumerate(zip(parts, subs)):
-        if REC:
-            a = REC[i]; loud = np.where(np.abs(a) > .012)[0]
+        if REC or CB:
+            a = (REC or CB)[i]; loud = np.where(np.abs(a) > .012)[0]
             a = a[max(0, loud[0] - 300):loud[-1] + 1500]
         else: a = say(p, speed + (.04 if p.endswith("!") else 0))
         dur = len(a) / SR
@@ -115,23 +137,13 @@ for b in range(int(N / SR / beat) + 1):
     put(music, at, tone(midi(ch[0]), beat*.9, 3), .25)
     if b % 4 == 0:
         for m in ch[1:]: put(music, at, tone(midi(m), beat*4, .9), .045)
-TRACK = "Carefree"  # Kevin MacLeod, CC BY 4.0
-credit = ""
-try:
-    url = "https://incompetech.com/music/royalty-free/mp3-royaltyfree/" + urllib.request.quote(TRACK) + ".mp3"
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=90) as r:
-        open("out/tmp/track.mp3", "wb").write(r.read())
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "out/tmp/track.mp3", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-    tr = np.frombuffer(raw, "<f4").astype(float); tr = tr / max(1e-6, np.abs(tr).max())
-    assert len(tr) > 20 * SR
-    X = SR; ramp = np.linspace(0, 1, X); music = tr.copy()
-    while len(music) < N:
-        music = np.concatenate([music[:-X], music[-X:] * (1 - ramp) + tr[:X] * ramp, tr[X:]])
-    music = music[:N] * .75
-    music[-SR:] *= np.linspace(1, 0, SR)
-    credit = f'\n\nMusic: "{TRACK}" Kevin MacLeod (incompetech.com)\nLicensed under CC BY 4.0 http://creativecommons.org/licenses/by/4.0/'
-except Exception as e:
-    print(f"::warning::music download failed, using the built-in synth bed: {e}")
+raw = subprocess.run(["ffmpeg", "-v", "error", "-i", "town/music.mp3", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+tr = np.frombuffer(raw, "<f4").astype(float); tr = tr / max(1e-6, np.abs(tr).max())
+X = SR; ramp = np.linspace(0, 1, X); music = tr.copy()
+while len(music) < N:
+    music = np.concatenate([music[:-X], music[-X:] * (1 - ramp) + tr[:X] * ramp, tr[X:]])
+music = music[:N] * .75
+music[-SR:] *= np.linspace(1, 0, SR)
 fxbuf = np.zeros(N)
 for at, kind in sfx:
     if kind == "whoosh": w = noise(.4, 2, 25); put(fxbuf, max(0, at - .18), w * np.sin(np.linspace(0, np.pi, len(w))), 1.1)
@@ -155,7 +167,6 @@ json.dump(dict(shots=shots, words=words, captions=caps, duration=duration), open
 if "--plan" in sys.argv: sys.exit()
 assert duration >= 90, f"video is only {duration:.1f}s, minimum is 90"
 sh(f"node town/render.mjs out/{lang}.mp4")
-story["description"] += credit
-json.dump({k: story[k] for k in ("title", "description", "hashtags")}, open(f"out/{lang}.json", "w"), ensure_ascii=False)
+json.dump({k: story[k] for k in ("title", "description", "hashtags")} | {"voice": ENGINE}, open(f"out/{lang}.json", "w"), ensure_ascii=False)
 shutil.move(queue[0], "stories/done/" + os.path.basename(queue[0]))
 shutil.rmtree("out/tmp")

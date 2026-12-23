@@ -10,7 +10,7 @@ async function open() {
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   const page = await browser.newPage();
   page.on('pageerror', e => { console.error(e); process.exit(1); });
-  await page.evaluate(w => window.RW = w, +(process.env.RW || 648));
+  await page.evaluate(w => window.RW = w, +(process.env.RW || 600));
   await page.addScriptTag({path: 'node_modules/three/build/three.min.js'});
   await page.addScriptTag({path: 'town/scene.js'});
   await page.addScriptTag({path: 'town/stages.js'});
