@@ -59,7 +59,7 @@ t, cam, scene, prev = 0.0, 0, 0, None
 for i, ln in enumerate(story["lines"]):
     f = (ln.split("|") + [""] * 10)[:10]
     place, act, mood, prop, sign, crowd, fx, text, sub, stage = f
-    sub = text  # captions always in the spoken language
+    sub = sub or text  # captions are always English
     if place != prev: scene += 1; prev = place; new = True
     else: new = False
     speed = 1.12 if mood == "shock" else .93 if mood in ("sad", "smug") else 1.03

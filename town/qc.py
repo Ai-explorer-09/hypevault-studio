@@ -6,7 +6,7 @@ def check(path, lang, captions):
     text = " ".join(w["text"] for c in captions for w in c["words"])
     dev, lat = len(re.findall("[\u0900-\u097f]", text)), len(re.findall("[A-Za-z]", text))
     r = {"seconds": round(float(p["format"]["duration"]), 1), "size": f'{v["width"]}x{v["height"]}', "fps": v["r_frame_rate"],
-         "channels": a["channels"], "hz": a["sample_rate"], "captions_language_ok": dev > 5 * lat if lang == "hi" else dev == 0}
+         "channels": a["channels"], "hz": a["sample_rate"], "captions_language_ok": dev == 0 and lat > 0}
     log = subprocess.run(["ffmpeg", "-hide_banner", "-i", path, "-vf", "freezedetect=n=0.002:d=1.5", "-an", "-f", "null", "-"], capture_output=True, text=True).stderr
     r["freezes"] = log.count("freeze_start")
     bad = [k for k, ok in {"duration": r["seconds"] >= 90, "size": r["size"] == "1080x1920", "fps": r["fps"] == "30/1",

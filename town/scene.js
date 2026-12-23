@@ -65,7 +65,7 @@ function prop(kind){const q=new T.Group();
  else{box(q,.85,.8,.85,pattern('plank','#c48a4a'),0,0,0,.08)}
  return q}
 const HI={'NO FISH NO ENTRY':'बिना मछली प्रवेश बंद','CHINTU · 12':'चिंटू · 12','CLICK!':'खट!','POW!':'धड़ाम!','PART 2 ?':'भाग 2?'};
-function sign(text,w){if(D&&D.lang==='hi')text=HI[text]||text;w=Math.min(w,3.2);const t=tex(1024,320,x=>{x.fillStyle='#fff7e0';x.fillRect(0,0,1024,320);x.strokeStyle='#d62839';x.lineWidth=34;x.strokeRect(17,17,990,286);x.fillStyle='#151515';x.textAlign='center';x.textBaseline='middle';x.font='900 130px "Noto Sans Devanagari","DejaVu Sans",sans-serif';x.fillText(text,512,166,920)});
+function sign(text,w){w=Math.min(w,3.2);const t=tex(1024,320,x=>{x.fillStyle='#fff7e0';x.fillRect(0,0,1024,320);x.strokeStyle='#d62839';x.lineWidth=34;x.strokeRect(17,17,990,286);x.fillStyle='#151515';x.textAlign='center';x.textBaseline='middle';x.font='900 130px "Noto Sans Devanagari","DejaVu Sans",sans-serif';x.fillText(text,512,166,920)});
  const q=new T.Group();box(q,w+.14,w*.3125+.14,.12,0x3a2a20,0,0,-.07);add(q,new T.PlaneGeometry(w,w*.3125),new T.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.25}));return q}
 function tree(p,x,z,r){cyl(p,.22,.3,1.8,0x7a4b26,x,.9,z);for(let i=0;i<4;i++)ball(p,.8+r()*.5,[0x4caf50,0x66bb4a,0x388e3c][i%3],x+(r()-.5)*1.3,2.2+r()*1.1,z+(r()-.5))}
 function lamp(p,x,z,night){cyl(p,.08,.12,3.4,0x2b2f38,x,1.7,z);ball(p,.28,mat(0xfff1b8,{emissive:0xffd36b,emissiveIntensity:night?2.5:.5}),x,3.55,z);if(night){const l=new T.PointLight(0xffc46b,18,9);l.position.set(x,3.3,z+.3);p.add(l)}}
