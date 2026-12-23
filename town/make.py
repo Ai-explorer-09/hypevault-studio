@@ -9,7 +9,8 @@ def report(kind, e, tb):
 sys.excepthook = report
 
 def sh(c): subprocess.run(c, shell=True, check=True)
-if not shutil.which("ffmpeg"): sh("sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core")
+if subprocess.run("fc-list | grep -qi devanagari", shell=True).returncode: sh("$(command -v sudo) apt-get update -qq && $(command -v sudo) apt-get install -y -qq fonts-noto-core")
+if not shutil.which("ffmpeg"): sh("$(command -v sudo) apt-get update -qq && $(command -v sudo) apt-get install -y -qq ffmpeg fonts-dejavu-core")
 try:
     import numpy as np; from kokoro_onnx import Kokoro
 except ImportError:
@@ -23,7 +24,7 @@ for f in ("kokoro-v1.0.onnx", "voices-v1.0.bin"):
 tts = Kokoro(f"{M}/kokoro-v1.0.onnx", f"{M}/voices-v1.0.bin")
 SR = 44100
 lang = sys.argv[1]
-queue = sorted(glob.glob(f"stories/queue/{lang}-*.json"))
+queue = sorted(glob.glob(f"stories/queue/{lang}-*.json"), reverse=True)
 if not queue: sys.exit(f"No {lang} stories left")
 story = json.load(open(queue[0], encoding="utf-8"))
 # blended voices sound warmer than a single preset
@@ -38,55 +39,38 @@ def say(text, speed):
     return np.interp(np.arange(0, len(a), sr / SR), np.arange(len(a)), a)
 
 voice, shots, words, caps, sfx = [], [], [], [], []
-CB, ENGINE = None, "vidIQ" if story.get("audio") else "kokoro"
-if lang == "en" and "--plan" not in sys.argv:
+CB, ENGINE = None, "kokoro"
+if "--plan" not in sys.argv:
     try:
-        texts = [l.split("|")[7].strip() for l in story["lines"]]
-        json.dump(texts, open("out/tmp/texts.json", "w"))
-        sh(f"{sys.executable} -m pip install -q uv && uv venv -q -p 3.11 /tmp/cb && VIRTUAL_ENV=/tmp/cb uv pip install -q chatterbox-tts 'setuptools<80' --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match")
-        subprocess.run("/tmp/cb/bin/python town/cb.py out/tmp/texts.json out/tmp", shell=True, check=True, timeout=1500)
+        json.dump([l.split("|")[7].strip() for l in story["lines"]], open("out/tmp/texts.json", "w"), ensure_ascii=False)
+        if not os.path.exists("/tmp/cb/bin/python"):
+            sh(f"{sys.executable} -m pip install -q uv && uv venv -q -p 3.11 /tmp/cb && VIRTUAL_ENV=/tmp/cb uv pip install -q chatterbox-tts 'setuptools<80' --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match")
+        subprocess.run(f"/tmp/cb/bin/python town/cb.py {lang} out/tmp/texts.json out/tmp", shell=True, check=True, timeout=2400)
         CB = []
-        for i in range(len(texts)):
-            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"out/tmp/cb{i}.wav", "-af", "atempo=1.06", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+        for i in range(len(story["lines"])):
+            raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f"out/tmp/cb{i}.wav", "-af", "silenceremove=stop_periods=-1:stop_duration=0.45:stop_threshold=-42dB,atempo=1.05", "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
             CB.append(np.frombuffer(raw, "<f4").astype(float))
         ENGINE = "chatterbox"
     except Exception as e:
         CB = None
-        print(f"::warning::Chatterbox failed, used Kokoro: {e}")
-REC = None
-if story.get("audio"):
-    saved = f"stories/audio/{os.path.basename(queue[0])[:-5]}.mp3"
-    os.makedirs("stories/audio", exist_ok=True)
-    if not os.path.exists(saved):
-        req = urllib.request.Request(story["audio"], headers={"User-Agent": "Mozilla/5.0"})
-        open(saved, "wb").write(urllib.request.urlopen(req, timeout=120).read())
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", saved, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-    full = np.frombuffer(raw, "<f4").astype(float)
-    cuts = [int(x * SR) for x in story["starts"]] + [len(full)]
-    REC = [full[a:b] for a, b in zip(cuts, cuts[1:])]
-    for n, url in story.get("patch", {}).items():
-        f = f"stories/audio/{os.path.basename(queue[0])[:-5]}-{n}.mp3"
-        if not os.path.exists(f):
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            open(f, "wb").write(urllib.request.urlopen(req, timeout=120).read())
-        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", f, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-        REC[int(n)] = np.frombuffer(raw, "<f4").astype(float)
+        print(f"::warning::Chatterbox failed for {lang}, used Kokoro: {e}")
+
 t, cam, scene, prev = 0.0, 0, 0, None
 for i, ln in enumerate(story["lines"]):
     f = (ln.split("|") + [""] * 10)[:10]
     place, act, mood, prop, sign, crowd, fx, text, sub, stage = f
-    sub = sub or text
+    sub = text  # captions always in the spoken language
     if place != prev: scene += 1; prev = place; new = True
     else: new = False
     speed = 1.12 if mood == "shock" else .93 if mood in ("sad", "smug") else 1.03
     # sentence by sentence: natural pauses, and captions stay in sync
     parts = [p for p in re.split(r"(?<=[.?!।…])\s+", text.strip()) if p]
     subs = [p for p in re.split(r"(?<=[.?!…])\s+", sub.strip()) if p]
-    if len(subs) != len(parts) or REC or CB: parts, subs = [text], [sub]
+    if len(subs) != len(parts) or CB: parts, subs = [text], [sub]
     start = t
     for j, (p, s) in enumerate(zip(parts, subs)):
-        if REC or CB:
-            a = (REC or CB)[i]; loud = np.where(np.abs(a) > .012)[0]
+        if CB:
+            a = CB[i]; loud = np.where(np.abs(a) > .012)[0]
             a = a[max(0, loud[0] - 300):loud[-1] + 1500]
         else: a = say(p, speed + (.04 if p.endswith("!") else 0))
         dur = len(a) / SR
@@ -104,6 +88,7 @@ for i, ln in enumerate(story["lines"]):
     for c in range(n):
         a0, a1 = start + (t - start) * c / n, start + (t - start) * (c + 1) / n
         k = 0 if (c == 0 and new) else 1 + cam % 7; cam += 1
+        if mood == "shock" and c == 0 and i and place != "town": k = 1
         if i == 0: k = [5, 1, 4][c % 3]  # hook: low and close
         shots.append(dict(start=a0, end=a1, lineStart=start, lineEnd=t, stage=stage or None, scene=scene, newScene=new and c == 0, cam=k, set=place,
             action=act, mood=mood or "happy", prop=prop or None, sign=sign or None, crowdAction=crowd or None, fx=fx or None,
@@ -115,6 +100,8 @@ for i, ln in enumerate(story["lines"]):
         for k in range(int((t - start) * 2.6)): sfx.append((start + k / 2.6, "huss"))
     if fx == "rain": sfx.append((start, "thunder"))
     if act == "jump": sfx.append((start + .1, "boing"))
+    if act in ("walk", "run") or stage == "chase":
+        for k in range(int((t - start) / (.28 if act == "walk" else .2))): sfx.append((start + k * (.28 if act == "walk" else .2), "step"))
 
 # ---- audio: voice + composed music (ducked) + synced effects ----
 voice = np.concatenate(voice); N = len(voice); rng = np.random.default_rng(len(story["lines"]))
@@ -152,6 +139,7 @@ for at, kind in sfx:
     elif kind == "spark":
         for k, m in enumerate((84, 88, 91, 96)): put(fxbuf, at + k*.08, tone(midi(m), .5, 7), .12)
     elif kind == "huss": w = noise(.22, 6, 6); put(fxbuf, at, w * np.sin(np.linspace(0, np.pi, len(w))), .5)
+    elif kind == "step": put(fxbuf, at, noise(.09, 45, 40), .9)
     elif kind == "boing": put(fxbuf, at, sweep(180, 620, .28, 7), .2)
     else: put(fxbuf, at, noise(1.8, 2.2, 90), 2.2)
 env = np.convolve(np.abs(voice), np.ones(8820)/8820, "same")
@@ -160,13 +148,16 @@ mix = voice / max(1e-6, np.abs(voice).max()) * .85 + music * duck * .55 + fxbuf 
 mix = np.clip(mix / max(1, np.abs(mix).max()), -1, 1)
 with wave.open("out/tmp/raw.wav", "wb") as w:
     w.setparams((1, 2, SR, 0, "NONE", "")); w.writeframes((mix * 32000).astype("<i2").tobytes())
-sh("ffmpeg -v error -y -i out/tmp/raw.wav -af loudnorm=I=-14:TP=-1.5 -ar 48000 out/tmp/mix.wav")
+sh("ffmpeg -v error -y -i out/tmp/raw.wav -af loudnorm=I=-14:TP=-1.5 -ar 48000 -ac 2 out/tmp/mix.wav")
 duration = N / SR
 print(lang, "duration", round(duration, 1), "shots", len(shots))
-json.dump(dict(shots=shots, words=words, captions=caps, duration=duration), open("out/tmp/data.json", "w"))
+json.dump(dict(lang=lang, shots=shots, words=words, captions=caps, duration=duration), open("out/tmp/data.json", "w"))
 if "--plan" in sys.argv: sys.exit()
 assert duration >= 90, f"video is only {duration:.1f}s, minimum is 90"
 sh(f"node town/render.mjs out/{lang}.mp4")
-json.dump({k: story[k] for k in ("title", "description", "hashtags")} | {"voice": ENGINE}, open(f"out/{lang}.json", "w"), ensure_ascii=False)
+from qc import check
+report_card = check(f"out/{lang}.mp4", lang, caps)
+print("QC", report_card)
+json.dump({k: story[k] for k in ("title", "description", "hashtags")} | {"voice": ENGINE, "qc": report_card}, open(f"out/{lang}.json", "w"), ensure_ascii=False)
 shutil.move(queue[0], "stories/done/" + os.path.basename(queue[0]))
 shutil.rmtree("out/tmp")

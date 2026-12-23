@@ -10,7 +10,7 @@ async function open() {
     args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']});
   const page = await browser.newPage();
   page.on('pageerror', e => { console.error(e); process.exit(1); });
-  await page.evaluate(w => window.RW = w, +(process.env.RW || 600));
+  await page.evaluate(w => window.RW = w, +(process.env.RW || 576));
   await page.addScriptTag({path: 'node_modules/three/build/three.min.js'});
   await page.addScriptTag({path: 'town/scene.js'});
   await page.addScriptTag({path: 'town/stages.js'});
@@ -30,7 +30,7 @@ if (stills) {
   await Promise.all([...Array(P)].map(async (_, k) => {
     const w = await open();
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
-      '-vf', 'scale=1080:1920:flags=lanczos', '-c:v', 'libx264', '-preset', 'fast', '-crf', '20', '-pix_fmt', 'yuv420p', `out/tmp/part${k}.mp4`],
+      '-vf', 'scale=1080:1920:flags=lanczos', '-c:v', 'libx264', '-preset', 'fast', '-crf', '22', '-pix_fmt', 'yuv420p', `out/tmp/part${k}.mp4`],
       {stdio: ['pipe', 'inherit', 'inherit']});
     for (let i = Math.floor(n * k / P); i < Math.floor(n * (k + 1) / P); i++)
       if (!ff.stdin.write(await w.shot(i / FPS))) await once(ff.stdin, 'drain');
